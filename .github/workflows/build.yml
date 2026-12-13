@@ -23,7 +23,9 @@ jobs:
       - name: APK yig'ish
         run: gradle :app:assembleDebug --no-daemon
       - name: Nomini o'zgartirish
-        run: cp app/build/outputs/apk/debug/app-debug.apk NokiaLauncher.apk
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk NokiaLauncher.apk
+          cp app/build/outputs/apk/debug/app-debug.apk NokiaLauncher-v0.${{ github.run_number }}.apk
       - uses: actions/upload-artifact@v4
         with:
           name: NokiaLauncher
@@ -33,6 +35,8 @@ jobs:
         with:
           tag_name: latest
           name: Nokia Launcher (oxirgi versiya)
-          body: "Telefoningizda NokiaLauncher.apk faylini yuklab oling va o'rnating."
-          files: NokiaLauncher.apk
+          body: "Oxirgi versiya: v0.${{ github.run_number }}. Telefoningizda NokiaLauncher-v0.${{ github.run_number }}.apk faylini yuklab oling va o'rnating."
+          files: |
+            NokiaLauncher.apk
+            NokiaLauncher-v0.${{ github.run_number }}.apk
           make_latest: true

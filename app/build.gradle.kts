@@ -11,8 +11,10 @@ android {
         applicationId = "uz.diyor.nokia"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1"
+        // Har bir GitHub yig'ishida versiya o'sadi — telefonda qaysi APK turganini bilish uchun
+        val run = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+        versionCode = run
+        versionName = "0.$run"
     }
 
     buildTypes {

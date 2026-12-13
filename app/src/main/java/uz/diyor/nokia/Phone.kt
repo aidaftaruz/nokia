@@ -36,6 +36,7 @@ class Phone(private val act: MainActivity, private val redraw: () -> Unit) {
     private val themeNames = arrayOf("Sariq", "Klassik", "Yashil", "Ko'k", "Amber")
     fun theme(): IntArray = themes[themeIdx]
 
+    private val version: String = runCatching { act.packageManager.getPackageInfo(act.packageName, 0).versionName ?: "?" }.getOrDefault("?")
     private var cur: Scr = Home()
     private val tone = runCatching { android.media.ToneGenerator(android.media.AudioManager.STREAM_SYSTEM, 35) }.getOrNull()
 
@@ -471,14 +472,14 @@ class Phone(private val act: MainActivity, private val redraw: () -> Unit) {
     inner class SettingsScr : ListScr("Sozlama",
         {
             themeNames.mapIndexed { i, n -> "Mavzu: $n" + if (i == themeIdx) " *" else "" } +
-                listOf("Tugma ovozi: " + (if (sound) "yoq" else "o'ch"), "Bosh ekran qilish")
+                listOf("Tugma ovozi: " + (if (sound) "yoq" else "o'ch"), "Bosh ekran qilish", "Versiya: $version")
         },
         { goHome() },
         { i ->
             when {
                 i < themes.size -> { themeIdx = i; prefs.edit().putInt("theme", i).apply() }
                 i == themes.size -> { sound = !sound; prefs.edit().putBoolean("sound", sound).apply() }
-                else -> launch(Intent(Settings.ACTION_HOME_SETTINGS))
+                i == themes.size + 1 -> launch(Intent(Settings.ACTION_HOME_SETTINGS))
             }
         })
 
