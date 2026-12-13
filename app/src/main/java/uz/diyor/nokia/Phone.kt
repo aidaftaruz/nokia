@@ -204,7 +204,7 @@ class Phone(private val act: MainActivity, private val redraw: () -> Unit) {
                 k == "ok" -> go(Menu())
                 k == "ls" -> go(GoTo())
                 k == "rs" -> go(SettingsScr())
-                k == "call" -> launch(Intent(Intent.ACTION_DIAL))
+                k == "call" -> go(Contacts())
                 k.length == 1 && (k[0].isDigit() || k == "*" || k == "#") -> go(Dial(k))
                 k == "up" -> go(Apps())
                 k == "down" -> go(WeatherScr())
@@ -218,7 +218,7 @@ class Phone(private val act: MainActivity, private val redraw: () -> Unit) {
     private val menuItems: List<Item> by lazy {
         listOf(
             Item("Ilovalar", Icons.APPS) { go(Apps()) },
-            Item("Telefon", Icons.PHONE) { launch(Intent(Intent.ACTION_DIAL)) },
+            Item("Kontaktlar", Icons.PHONE) { go(Contacts()) },
             Item("Xabarlar", Icons.MSG) { launch(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MESSAGING)) },
             Item("Kamera", Icons.CAMERA) { launch(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) },
             Item("Ob-havo", Icons.CLOUD) { go(WeatherScr()) },
@@ -327,6 +327,82 @@ class Phone(private val act: MainActivity, private val redraw: () -> Unit) {
         }
     }
 
+    // ---------- Kontaktlar (telefondagi haqiqiy kontaktlar, to'g'ridan-to'g'ri qo'ng'iroq) ----------
+    data class Contact(val name: String, val number: String, val t9: String, val digits: String)
+
+    @Volatile private var contacts: List<Contact>? = null
+
+    fun loadContacts() {
+        Thread {
+            val list = ArrayList<Contact>()
+            val seen = HashSet<String>()
+            try {
+                val cr = act.contentResolver
+                val ph = android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI
+                val cols = arrayOf(
+                    android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                    android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER,
+                )
+                cr.query(ph, cols, null, null, null)?.use { c ->
+                    while (c.moveToNext()) {
+                        val name = (c.getString(0) ?: "").trim()
+                        val num = (c.getString(1) ?: "").trim()
+                        val digits = num.filter { it.isDigit() }
+                        if (num.isEmpty() || !seen.add(name + "|" + digits.takeLast(9))) continue
+                        list.add(Contact(name.ifEmpty { num }, num, t9(name), digits))
+                    }
+                }
+            } catch (e: Exception) {
+            }
+            contacts = list.sortedBy { it.name.lowercase() }
+            handler.post { redraw() }
+        }.start()
+    }
+
+    inner class Contacts : Scr() {
+        private var q = ""
+        private var idx = 0
+        private fun list() = (contacts ?: emptyList()).filter { q.isEmpty() || it.t9.startsWith(q) || it.digits.contains(q) }
+        private var asked = false
+        override fun enter() {
+            // ruxsat oynasi yopilganda onResume yana enter() chaqiradi — qayta-qayta so'ramaslik uchun
+            if (act.has(android.Manifest.permission.READ_CONTACTS)) loadContacts()
+            else if (!asked) { asked = true; act.withPerm(android.Manifest.permission.READ_CONTACTS) { loadContacts() } }
+        }
+        override fun soft() = arrayOf("Chaqir", "", if (q.isEmpty()) "Orqa" else "Tozala")
+        override fun draw(g: Gfx, top: Float, bottom: Float) {
+            val all = contacts
+            val l = list()
+            val y = g.title(if (q.isNotEmpty()) "Qidiruv: $q" else "Kontaktlar (${all?.size ?: 0})", top)
+            when {
+                all == null -> g.text("Yuklanmoqda...", g.w / 2, (y + bottom) / 2, g.u)
+                l.isEmpty() && q.isNotEmpty() -> {
+                    g.text(q, g.w / 2, (y + bottom) / 2 - g.u * 0.6f, g.u * 1.6f)
+                    g.text("Yashil tugma — qo'ng'iroq", g.w / 2, (y + bottom) / 2 + g.u * 0.9f, g.u * 0.8f, 0, g.ink, false)
+                }
+                l.isEmpty() -> g.text("Kontakt yo'q", g.w / 2, (y + bottom) / 2, g.u)
+                else -> {
+                    val i = minOf(idx, l.size - 1)
+                    g.list(l.map { it.name }, i, y, bottom - g.u * 0.9f, numbers = false, letterBox = true)
+                    g.note(l[i].number, bottom)
+                }
+            }
+        }
+        override fun key(k: String) {
+            val l = list()
+            when {
+                k == "down" && l.isNotEmpty() -> idx = (idx + 1) % l.size
+                k == "up" && l.isNotEmpty() -> idx = (idx + l.size - 1) % l.size
+                k.length == 1 && (k[0].isDigit() || k == "*" || k == "#") -> { if (q.length < 16) q += k; idx = 0 }
+                k == "rs" -> if (q.isNotEmpty()) { q = q.dropLast(1); idx = 0 } else goHome()
+                k == "call" || k == "ok" || k == "ls" -> {
+                    if (l.isNotEmpty()) act.call(l[minOf(idx, l.size - 1)].number)
+                    else if (q.isNotEmpty()) act.call(q)
+                }
+            }
+        }
+    }
+
     // ---------- Ob-havo ----------
     inner class WeatherScr : Scr() {
         private var idx = 0
@@ -386,7 +462,7 @@ class Phone(private val act: MainActivity, private val redraw: () -> Unit) {
             when {
                 k.length == 1 && (k[0].isDigit() || k == "*" || k == "#") -> if (num.length < 16) num += k
                 k == "rs" -> { num = num.dropLast(1); if (num.isEmpty()) goHome() }
-                k == "call" || k == "ok" || k == "ls" -> launch(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(num))))
+                k == "call" || k == "ok" || k == "ls" -> if (num.isNotEmpty()) act.call(num)
             }
         }
     }

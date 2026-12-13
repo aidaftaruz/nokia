@@ -4,6 +4,10 @@
     <!-- Ob-havo uchun -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Launcher ichidan to'g'ridan-to'g'ri qo'ng'iroq va kontaktlar -->
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <!-- Telefondagi ilovalar ro'yxatini ko'rish uchun -->
     <queries>

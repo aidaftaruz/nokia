@@ -5,7 +5,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.graphics.Color
+import android.net.Uri
+import android.widget.Toast
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
@@ -104,6 +107,33 @@ class MainActivity : Activity() {
         }
         if (k != null) { phone?.key(k); return true }
         return super.onKeyDown(keyCode, event)
+    }
+
+    // ---- ruxsatlar va qo'ng'iroq ----
+    private var pending: (() -> Unit)? = null
+
+    fun has(perm: String) = checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED
+
+    fun withPerm(perm: String, f: () -> Unit) {
+        if (checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED) f()
+        else { pending = f; requestPermissions(arrayOf(perm), 7) }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        val f = pending
+        pending = null
+        if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) f?.invoke()
+        else Toast.makeText(this, "Ruxsat berilmadi", Toast.LENGTH_SHORT).show()
+    }
+
+    /** To'g'ridan-to'g'ri qo'ng'iroq — tizim raqam terish ekrani ochilmaydi */
+    fun call(num: String) = withPerm(android.Manifest.permission.CALL_PHONE) {
+        try {
+            startActivity(Intent(Intent.ACTION_CALL, Uri.parse("tel:" + Uri.encode(num))))
+        } catch (e: Exception) {
+            Toast.makeText(this, "Qo'ng'iroq qilib bo'lmadi", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun isWifi(): Boolean = try {
