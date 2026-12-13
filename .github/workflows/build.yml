@@ -1,0 +1,38 @@
+name: APK yig'ish
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: APK yig'ish
+        run: gradle :app:assembleDebug --no-daemon
+      - name: Nomini o'zgartirish
+        run: cp app/build/outputs/apk/debug/app-debug.apk NokiaLauncher.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NokiaLauncher
+          path: NokiaLauncher.apk
+      - name: Telefondan yuklab olish uchun Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Nokia Launcher (oxirgi versiya)
+          body: "Telefoningizda NokiaLauncher.apk faylini yuklab oling va o'rnating."
+          files: NokiaLauncher.apk
+          make_latest: true
